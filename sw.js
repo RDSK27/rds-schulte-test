@@ -1,5 +1,5 @@
 /* RDS Schulte Perception - Service Worker */
-var CACHE = 'schulte-v15';
+var CACHE = 'schulte-v16';
 var ASSETS = [
   './',
   './index.html',
