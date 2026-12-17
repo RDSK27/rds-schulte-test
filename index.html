@@ -384,7 +384,7 @@ if('serviceWorker' in navigator){
           <button class="start-btn rank-btn" ontouchend="event.stopPropagation();" onclick="showRanking()" aria-label="Ranking"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#333333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 13.5v7.5M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 4H4v2a3 3 0 0 0 3 3M17 4h3v2a3 3 0 0 1-3 3"/></svg></button>
         </div>
       </div>
-  <div class="app-ver" style="margin-top:6px;padding-top:0;">v38</div>
+  <div class="app-ver" style="margin-top:6px;padding-top:0;">v39</div>
   <div id="user-name-bar" style="margin-top:8px;">
     <div style="display:flex;width:200px;gap:0;margin:0 auto;">
       <input id="user-ini-input" type="text" maxlength="3" placeholder="INI"
@@ -3190,10 +3190,14 @@ var N=25, C=5;
   '.scm{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;touch-action:none;}'
  +'.scm .scm-gw{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;}'
  +'.scm .grid{margin:0;}'
- +'.scm.idle .grid{opacity:.3;}.scm.idle .sch-target{background:#8a8a8a;border-top-color:#aaa;}'
+ +'.scm.idle .grid{opacity:.3;}.scm.idle .sch-target{background:#8a8a8a;border-top-color:#aaa;}.scm.idle.ver .grid{opacity:.6;}'
  +'.scm .scm-t{font:800 13px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#888;text-align:center;}';
  document.head.appendChild(s); })();
 function found(ctx){ var o=ctx.set.order||[], f={}, i; for(i=0;i<ctx.step && i<o.length;i++) f[o[i]]=1; return f; }
+/* 17-dic-2026 (Roberto): en Grupos los que esperan pueden ver la rejilla atenuada todo el rato (opcion 'Rejilla' al crear la sala). Con
+   'turno' solo se ve al que le toca, como antes (tambien en salas viejas sin la opcion). El numero que busca el companero NO se ensena. */
+function siempre(ctx){ return ctx.kind==='grp' && ctx.cfg.ver==='si'; }
+function who(ctx){ return (ctx.playing && !ctx.out && !ctx.fin && (ctx.names||{})[ctx.act])||''; }
 function vals(ctx){ return ctx.kind==='grp' ? (ctx.set.grid||[]) : ((ctx.set.gr||{})[ctx.sid]||[]); }
 function draw(stage,ctx,show,target,lab,idle){
   var v=vals(ctx), f=(ctx.cfg.mo==='extremo')?{}:found(ctx), i, h='<div class="scm'+(idle?' idle':'')+'">'+(lab?'<div class="scm-t">'+lab+'</div>':'')
@@ -3205,10 +3209,10 @@ function draw(stage,ctx,show,target,lab,idle){
 }
 window.MPA={
   id:'schulte', name:'Schulte Perception',
-  opts:function(kind){ var g=kind==='grp'; return [ {k:'mo', label:'Juego · 5x5', items:[['normal','Normal'],['extremo','Extremo']], def:g?'extremo':'normal'}, {k:'ord', label:'Orden', items:[['sec','Secuencia'],['ran','Random']], def:g?'ran':'sec'} ]; },
+  opts:function(kind){ var g=kind==='grp'; return [ {k:'mo', label:'Juego · 5x5', items:[['normal','Normal'],['extremo','Extremo']], def:g?'extremo':'normal'}, {k:'ord', label:'Orden', items:[['sec','Secuencia'],['ran','Random']], def:g?'ran':'sec'} ].concat(g?[ {k:'ver', label:'Ver la rejilla', items:[['si','Siempre'],['turno','Solo en tu turno']], def:'si'} ]:[]); },
   total:function(){ return N; },
   modeTxt:function(cfg){ return '5x5 · '+(cfg.mo==='extremo'?'Extremo':'Normal')+' · '+(cfg.ord==='ran'?'Random':'Secuencia'); },
-  rules:function(cfg,kind){ return (kind==='grp'?'Misma rejilla para todos; los números solo se ven en tu turno. ':'Cada estación tiene su rejilla y todas se ven. ')+(cfg.mo==='extremo'?'Extremo: los encontrados se quedan. ':'Normal: los encontrados desaparecen. ')+(cfg.ord==='ran'?'Random: orden aleatorio.':'Secuencia: 1, 2, 3...'); },
+  rules:function(cfg,kind){ return (kind==='grp'?'Misma rejilla para todos; '+(cfg.ver==='si'?'se ve siempre, atenuada mientras esperas. ':'los números solo se ven en tu turno. '):'Cada estación tiene su rejilla y todas se ven. ')+(cfg.mo==='extremo'?'Extremo: los encontrados se quedan. ':'Normal: los encontrados desaparecen. ')+(cfg.ord==='ran'?'Random: orden aleatorio.':'Secuencia: 1, 2, 3...'); },
   newSet:function(cfg,kind,ids){
     var o={order:(cfg.ord==='ran')?schDeal(N):schDeal(N).sort(function(a,b){ return a-b; })};
     if(kind==='grp') o.grid=schDeal(N); else { o.gr={}; (ids||[]).forEach(function(s){ o.gr[s]=schDeal(N); }); }
@@ -3216,7 +3220,10 @@ window.MPA={
   },
   idle:function(stage,ctx){
     var lab=ctx.out?'Equipo eliminado':(ctx.kind==='ind'?'Estación '+(ctx.n||''):'');
-    draw(stage, ctx, ctx.kind==='ind' && !!ctx.set && !!ctx.set.gr, null, lab, true);   /* Individual: tu rejilla atenuada; Grupos: vacia */
+    var ver=siempre(ctx) && ctx.playing && !ctx.out && !!(ctx.set&&ctx.set.grid);
+    var root=draw(stage, ctx, ver || (ctx.kind==='ind' && !!ctx.set && !!ctx.set.gr), null, lab, true);   /* Individual: tu rejilla atenuada; Grupos: vacia o (opcion) atenuada */
+    if(ctx.kind==='grp' && who(ctx)){ root.querySelector('.sch-target span').textContent='Juega'; root.querySelector('.sch-target b').textContent=who(ctx); }
+    if(ver){ root.classList.add('ver'); if(ctx.step>0 && !ctx.tries){ var k=vals(ctx).indexOf(ctx.set.order[ctx.step-1]), g=root.querySelector('.grid'); if(k>=0) schFlash(g.children[k]); } }   /* se ve cual acaba de encontrar el companero */
   },
   active:function(stage,ctx,done){
     var v=vals(ctx), want=ctx.set.order[ctx.step], nor=ctx.cfg.mo!=='extremo', f=nor?found(ctx):{}, root=draw(stage,ctx,true,want,'',false), g=root.querySelector('.grid'), fin=false, t0=performance.now();
